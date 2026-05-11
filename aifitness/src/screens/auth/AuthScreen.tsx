@@ -10,6 +10,9 @@ import {
   Platform,
   Alert,
   ActivityIndicator,
+  TouchableWithoutFeedback,
+  Keyboard,
+  ScrollView,
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SPACING, ROUNDNESS } from '../../theme/theme';
@@ -39,6 +42,18 @@ const AuthScreen = ({ navigation, route }: any) => {
           password,
         });
         if (error) throw error;
+        
+        // Navigation will be handled by App.tsx state change or manual redirect
+        // To be safe and fast, we check the store status
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          const { data } = await supabase.from('user_profiles').select('has_completed_onboarding').eq('user_id', session.user.id).single();
+          if (data?.has_completed_onboarding) {
+            navigation.navigate('Dashboard');
+          } else {
+            navigation.navigate('Onboarding');
+          }
+        }
       } else {
         const { data, error } = await supabase.auth.signUp({
           email,
@@ -46,12 +61,14 @@ const AuthScreen = ({ navigation, route }: any) => {
         });
         if (error) throw error;
         
-        const message = 'Profile created! Please check your email for a confirmation link to activate your account.';
+        const message = 'Profile created! Please Sign In to continue with your elite plan.';
         if (Platform.OS === 'web') {
           alert(message);
         } else {
           Alert.alert('Success', message);
         }
+        // Redirect to Sign In tab after registration
+        setIsSignIn(true);
       }
     } catch (error: any) {
       if (Platform.OS === 'web') {
@@ -66,90 +83,98 @@ const AuthScreen = ({ navigation, route }: any) => {
 
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.inner}
-      >
-        <View style={styles.header}>
-          <Text style={styles.logo}>APEX</Text>
-          <Text style={styles.headline}>
-            {isSignIn ? 'ENTER THE FACILITY' : 'JOIN THE ELITE'}
-          </Text>
-        </View>
+    <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
+      <SafeAreaView style={styles.container}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.inner}
+        >
+          <ScrollView 
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
+            <View style={styles.header}>
+              <Text style={styles.logo}>APEX</Text>
+              <Text style={styles.headline}>
+                {isSignIn ? 'ENTER THE FACILITY' : 'JOIN THE ELITE'}
+              </Text>
+            </View>
 
-        <View style={styles.tabs}>
-          <TouchableOpacity onPress={() => setIsSignIn(true)} style={styles.tab}>
-            <Text style={[styles.tabText, isSignIn && styles.activeTabText]}>SIGN IN</Text>
-            {isSignIn && <View style={styles.activeIndicator} />}
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setIsSignIn(false)} style={styles.tab}>
-            <Text style={[styles.tabText, !isSignIn && styles.activeTabText]}>REGISTER</Text>
-            {!isSignIn && <View style={styles.activeIndicator} />}
-          </TouchableOpacity>
-        </View>
+            <View style={styles.tabs}>
+              <TouchableOpacity onPress={() => setIsSignIn(true)} style={styles.tab}>
+                <Text style={[styles.tabText, isSignIn && styles.activeTabText]}>SIGN IN</Text>
+                {isSignIn && <View style={styles.activeIndicator} />}
+              </TouchableOpacity>
+              <TouchableOpacity onPress={() => setIsSignIn(false)} style={styles.tab}>
+                <Text style={[styles.tabText, !isSignIn && styles.activeTabText]}>REGISTER</Text>
+                {!isSignIn && <View style={styles.activeIndicator} />}
+              </TouchableOpacity>
+            </View>
 
-        <View style={styles.form}>
-          <View style={styles.inputContainer}>
-            <Text style={styles.label}>EMAIL ADDRESS</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="athlete@apex.com"
-              placeholderTextColor="rgba(255,255,255,0.2)"
-              autoCapitalize="none"
-              keyboardType="email-address"
-              value={email}
-              onChangeText={setEmail}
-            />
-          </View>
+            <View style={styles.form}>
+              <View style={styles.inputContainer}>
+                <Text style={styles.label}>EMAIL ADDRESS</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="athlete@apex.com"
+                  placeholderTextColor="rgba(255,255,255,0.2)"
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  value={email}
+                  onChangeText={setEmail}
+                />
+              </View>
 
-          <View style={styles.inputContainer}>
-            <Text style={styles.label}>PASSWORD</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="••••••••"
-              placeholderTextColor="rgba(255,255,255,0.2)"
-              secureTextEntry
-              value={password}
-              onChangeText={setPassword}
-            />
-          </View>
+              <View style={styles.inputContainer}>
+                <Text style={styles.label}>PASSWORD</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="••••••••"
+                  placeholderTextColor="rgba(255,255,255,0.2)"
+                  secureTextEntry
+                  value={password}
+                  onChangeText={setPassword}
+                />
+              </View>
 
-          {isSignIn && (
-            <TouchableOpacity style={styles.forgotContainer}>
-              <Text style={styles.forgotText}>FORGOT PASSWORD?</Text>
-            </TouchableOpacity>
-          )}
-
-          <TouchableOpacity onPress={handleAuth} disabled={loading}>
-            <LinearGradient
-              colors={COLORS.goldGradient}
-              style={styles.authButton}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-            >
-              {loading ? (
-                <ActivityIndicator color={COLORS.onyx} />
-              ) : (
-                <Text style={styles.authButtonText}>
-                  {isSignIn ? 'ACCESS ACCOUNT' : 'CREATE PROFILE'}
-                </Text>
+              {isSignIn && (
+                <TouchableOpacity style={styles.forgotContainer}>
+                  <Text style={styles.forgotText}>FORGOT PASSWORD?</Text>
+                </TouchableOpacity>
               )}
-            </LinearGradient>
-          </TouchableOpacity>
 
-          <View style={styles.divider}>
-            <View style={styles.line} />
-            <Text style={styles.dividerText}>OR CONTINUE WITH</Text>
-            <View style={styles.line} />
-          </View>
+              <TouchableOpacity onPress={handleAuth} disabled={loading}>
+                <LinearGradient
+                  colors={COLORS.goldGradient}
+                  style={styles.authButton}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 0 }}
+                >
+                  {loading ? (
+                    <ActivityIndicator color={COLORS.onyx} />
+                  ) : (
+                    <Text style={styles.authButtonText}>
+                      {isSignIn ? 'ACCESS ACCOUNT' : 'CREATE PROFILE'}
+                    </Text>
+                  )}
+                </LinearGradient>
+              </TouchableOpacity>
 
-          <TouchableOpacity style={styles.socialButton}>
-            <Text style={styles.socialButtonText}>GOOGLE</Text>
-          </TouchableOpacity>
-        </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+              <View style={styles.divider}>
+                <View style={styles.line} />
+                <Text style={styles.dividerText}>OR CONTINUE WITH</Text>
+                <View style={styles.line} />
+              </View>
+
+              <TouchableOpacity style={styles.socialButton}>
+                <Text style={styles.socialButtonText}>GOOGLE</Text>
+              </TouchableOpacity>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </TouchableWithoutFeedback>
   );
 };
 
@@ -157,6 +182,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: COLORS.onyx,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingBottom: SPACING.xl,
   },
   inner: {
     flex: 1,

@@ -8,9 +8,10 @@ const ExpoSecureStoreAdapter = {
   getItem: (key: string) => {
     if (Platform.OS === 'web') {
       if (typeof window !== 'undefined') {
-        return localStorage.getItem(key);
+        const value = localStorage.getItem(key);
+        return Promise.resolve(value);
       }
-      return null;
+      return Promise.resolve(null);
     }
     return SecureStore.getItemAsync(key);
   },
@@ -19,18 +20,18 @@ const ExpoSecureStoreAdapter = {
       if (typeof window !== 'undefined') {
         localStorage.setItem(key, value);
       }
-      return;
+      return Promise.resolve();
     }
-    SecureStore.setItemAsync(key, value);
+    return SecureStore.setItemAsync(key, value);
   },
   removeItem: (key: string) => {
     if (Platform.OS === 'web') {
       if (typeof window !== 'undefined') {
         localStorage.removeItem(key);
       }
-      return;
+      return Promise.resolve();
     }
-    SecureStore.deleteItemAsync(key);
+    return SecureStore.deleteItemAsync(key);
   },
 };
 

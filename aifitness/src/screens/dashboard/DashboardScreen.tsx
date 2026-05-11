@@ -3,9 +3,10 @@ import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity } fr
 import { LinearGradient } from 'expo-linear-gradient';
 import { useStore } from '../../store/useStore';
 import { COLORS, SPACING, ROUNDNESS } from '../../theme/theme';
+import { supabase } from '../../lib/supabase';
 
-const DashboardScreen = () => {
-  const { profile } = useStore();
+const DashboardScreen = ({ navigation }: any) => {
+  const { profile, setProfile } = useStore();
 
   // Mock macro breakdown for UI
   const protein = Math.round(profile.target_calories! * 0.3 / 4);
@@ -21,8 +22,23 @@ const DashboardScreen = () => {
             <Text style={styles.greeting}>WELCOME BACK,</Text>
             <Text style={styles.name}>{profile.name?.toUpperCase()}</Text>
           </View>
-          <View style={styles.profileCircle}>
-            <Text style={styles.profileInitial}>{profile.name?.[0]}</Text>
+          <View style={styles.headerActions}>
+            <TouchableOpacity 
+              onPress={async () => {
+                await supabase.auth.signOut();
+                setProfile({}); // Clear store
+                navigation.reset({
+                  index: 0,
+                  routes: [{ name: 'Landing' }],
+                });
+              }}
+              style={styles.signOutBtn}
+            >
+              <Text style={styles.signOutText}>SIGN OUT</Text>
+            </TouchableOpacity>
+            <View style={styles.profileCircle}>
+              <Text style={styles.profileInitial}>{profile.name?.[0]}</Text>
+            </View>
           </View>
         </View>
 
@@ -112,6 +128,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginTop: SPACING.base,
+  },
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.md,
+  },
+  signOutBtn: {
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 4,
+    borderRadius: ROUNDNESS.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+  },
+  signOutText: {
+    color: COLORS.gray,
+    fontSize: 8,
+    fontWeight: 'bold',
   },
   greeting: {
     color: COLORS.gray,

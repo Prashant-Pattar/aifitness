@@ -2,8 +2,38 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, ImageBackground, SafeAreaView } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SPACING, ROUNDNESS } from '../../theme/theme';
+import { useStore } from '../../store/useStore';
+import { supabase } from '../../lib/supabase';
 
 const LandingScreen = ({ navigation }: any) => {
+  const { profile } = useStore();
+
+  const [hasSession, setHasSession] = React.useState(false);
+
+  React.useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setHasSession(!!session);
+    });
+  }, []);
+
+  const handleStart = async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    
+    if (!session) {
+      navigation.navigate('Auth');
+    } else if (profile.has_completed_onboarding) {
+      navigation.navigate('Dashboard');
+    } else {
+      navigation.navigate('Onboarding');
+    }
+  };
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+    setProfile({}); // Clear global profile state
+    setHasSession(false);
+  };
+
   return (
     <View style={styles.container}>
       <ImageBackground
@@ -22,23 +52,34 @@ const LandingScreen = ({ navigation }: any) => {
           </View>
 
           <View style={styles.footer}>
-            <TouchableOpacity onPress={() => navigation.navigate('Auth')}>
+            <TouchableOpacity onPress={handleStart}>
               <LinearGradient
                 colors={COLORS.goldGradient}
                 style={styles.primaryButton}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
               >
-                <Text style={styles.primaryButtonText}>GET STARTED</Text>
+                <Text style={styles.primaryButtonText}>
+                  {hasSession ? 'RESUME PERFORMANCE' : 'GET STARTED'}
+                </Text>
               </LinearGradient>
             </TouchableOpacity>
 
-            <TouchableOpacity
-              style={styles.secondaryButton}
-              onPress={() => navigation.navigate('Auth', { initialTab: 'SignIn' })}
-            >
-              <Text style={styles.secondaryButtonText}>I ALREADY HAVE AN ACCOUNT</Text>
-            </TouchableOpacity>
+            {!hasSession ? (
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={handleStart}
+              >
+                <Text style={styles.secondaryButtonText}>I ALREADY HAVE AN ACCOUNT</Text>
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity
+                style={styles.secondaryButton}
+                onPress={handleSignOut}
+              >
+                <Text style={styles.secondaryButtonText}>SIGN OUT OF ACCOUNT</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </SafeAreaView>
       </ImageBackground>

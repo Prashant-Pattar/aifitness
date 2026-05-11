@@ -21,13 +21,19 @@ export default function App() {
   const { profile, setProfile } = useStore();
 
   useEffect(() => {
+    // Safety timeout to ensure app doesn't stay stuck on loading indefinitely
+    const safetyTimeout = setTimeout(() => {
+      setLoading(false);
+      console.warn('Initialization safety timeout reached.');
+    }, 5000);
+
     const initApp = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         setSession(session);
         
         if (session) {
-          const { data } = await supabase
+          const { data, error } = await supabase
             .from('user_profiles')
             .select('*')
             .eq('user_id', session.user.id)
@@ -35,15 +41,17 @@ export default function App() {
           
           if (data) {
             setProfile(data);
+          } else if (error) {
+            console.log('Profile fetch error (expected for new users):', error.message);
           }
         }
       } catch (error) {
         console.error('Initialization error:', error);
       } finally {
+        clearTimeout(safetyTimeout);
         setLoading(false);
       }
     };
-
 
     initApp();
 
@@ -52,16 +60,23 @@ export default function App() {
     } = supabase.auth.onAuthStateChange(async (_event, session) => {
       setSession(session);
       if (session) {
-        const { data } = await supabase
-          .from('user_profiles')
-          .select('*')
-          .eq('user_id', session.user.id)
-          .single();
-        if (data) setProfile(data);
+        try {
+          const { data } = await supabase
+            .from('user_profiles')
+            .select('*')
+            .eq('user_id', session.user.id)
+            .single();
+          if (data) setProfile(data);
+        } catch (error) {
+          console.error('Auth state change profile fetch error:', error);
+        }
       }
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      clearTimeout(safetyTimeout);
+      subscription.unsubscribe();
+    };
   }, []);
 
   if (loading) {
@@ -74,17 +89,11 @@ export default function App() {
 
   return (
     <NavigationContainer>
-      <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {!session ? (
-          <>
-            <Stack.Screen name="Landing" component={LandingScreen} />
-            <Stack.Screen name="Auth" component={AuthScreen} />
-          </>
-        ) : !profile.has_completed_onboarding ? (
-          <Stack.Screen name="Onboarding" component={OnboardingNavigator} />
-        ) : (
-          <Stack.Screen name="Dashboard" component={DashboardScreen} />
-        )}
+      <Stack.Navigator screenOptions={{ headerShown: false }} initialRouteName="Landing">
+        <Stack.Screen name="Landing" component={LandingScreen} />
+        <Stack.Screen name="Auth" component={AuthScreen} />
+        <Stack.Screen name="Onboarding" component={OnboardingNavigator} />
+        <Stack.Screen name="Dashboard" component={DashboardScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

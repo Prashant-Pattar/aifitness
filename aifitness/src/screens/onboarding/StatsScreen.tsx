@@ -41,8 +41,12 @@ const StatsScreen = ({ navigation }: any) => {
               <TextInput
                 style={styles.input}
                 keyboardType="number-pad"
-                value={profile.height_cm?.toString() || ''}
-                onChangeText={(val) => setProfile({ height_cm: parseFloat(val) || undefined })}
+                placeholder={isMetric ? "0" : "0.0"}
+                onChangeText={(val) => {
+                  const num = parseFloat(val) || 0;
+                  const cm = isMetric ? num : Math.round(num * 30.48);
+                  setProfile({ height_cm: cm || undefined });
+                }}
               />
               <Text style={styles.unit}>{isMetric ? 'CM' : 'FT'}</Text>
             </View>
@@ -54,8 +58,12 @@ const StatsScreen = ({ navigation }: any) => {
               <TextInput
                 style={styles.input}
                 keyboardType="number-pad"
-                value={profile.weight_kg?.toString() || ''}
-                onChangeText={(val) => setProfile({ weight_kg: parseFloat(val) || undefined })}
+                placeholder="0"
+                onChangeText={(val) => {
+                  const num = parseFloat(val) || 0;
+                  const kg = isMetric ? num : Math.round(num * 0.453592);
+                  setProfile({ weight_kg: kg || undefined });
+                }}
               />
               <Text style={styles.unit}>{isMetric ? 'KG' : 'LBS'}</Text>
             </View>
